@@ -51,6 +51,11 @@ namespace CatFishGame
 
             BuildControls();
             BuildTimer();
+
+            // Запускаем фоновую музыку — она играет зацикленно всю игру.
+            // В меню, на уровнях, на экране результатов. Останавливается
+            // при закрытии приложения.
+            SoundManager.PlayMusic("music_background");
         }
 
         private void BuildControls()
@@ -102,6 +107,8 @@ namespace CatFishGame
 
         private void BtnExit_Click(object sender, EventArgs e)
         {
+            // Останавливаем фоновую музыку перед выходом.
+            SoundManager.StopMusic();
             Application.Exit();
         }
 

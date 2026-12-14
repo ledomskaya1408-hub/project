@@ -54,6 +54,16 @@ namespace CatFishGame
         private string flashMessage = "";   // краткое сообщение поверх экрана
         private int flashTimer = 0;          // сколько кадров показывать
 
+        // Звук шагов. Играет только на уровнях 1 (трава) и 3 (бетон), когда
+        // котик идёт по земле. Интервал — кадры между шагами (~300 мс при 60 fps).
+        private const int FootstepInterval = 18;
+        private int footstepTimer = 0;
+
+        // Звук открывания двери. Играет ОДИН раз — в тот момент, когда собрана
+        // последняя рыбка и дверь впервые становится «готовой». Без этого флага
+        // звук повторялся бы каждый кадр, пока дверь открыта.
+        private bool doorOpenSoundPlayed = false;
+
         // Фаза перехода
         private enum Phase { Playing, LevelDone, GameOver, AllDone }
         private Phase phase = Phase.Playing;
@@ -100,6 +110,8 @@ namespace CatFishGame
             timeRemaining = lvl.TimeLimit;
             phase = Phase.Playing;
             phaseTimer = 0;
+            footstepTimer = 0;            // сбрасываем звук шагов
+            doorOpenSoundPlayed = false;  // дверь ещё не открыта — звук сможет сыграть
             if (secondTimer != null) { secondTimer.Stop(); secondTimer.Start(); }
             ShowFlash("Уровень " + lvl.LevelNumber + ": " + lvl.Name, 90);
             this.Invalidate();
@@ -193,6 +205,7 @@ namespace CatFishGame
             {
                 UpdatePhysics();
                 if (phase != Phase.Playing) return;
+                UpdateFootsteps();
                 UpdateLevelEntities();
                 CheckHazards();
                 if (phase != Phase.Playing) return;
@@ -238,6 +251,50 @@ namespace CatFishGame
             {
                 timeRemaining = 0;
                 LoseGame("Время вышло.");
+            }
+        }
+
+        // ---------- Звуки шагов ----------
+
+        /// <summary>
+        /// Проигрывает звук шага, когда котик идёт по земле.
+        ///  - Уровень 1 (Дворик): звук травы — footstep_grass.
+        ///  - Уровень 2 (Лавовый ручей): звук бетона — footstep_concrete
+        ///    (котик ходит по каменным берегам).
+        ///  - Уровень 3 (Лес): звук бетона — footstep_concrete.
+        /// Звук играется с интервалом FootstepInterval кадров, чтобы получить
+        /// ритм «шаг-шаг-шаг», а не сплошной гул.
+        /// </summary>
+        private void UpdateFootsteps()
+        {
+            int lvl = CurrentLevel.LevelNumber;
+
+            // Выбираем звук шага по уровню.
+            string soundName;
+            if (lvl == 1) soundName = "footstep_grass";
+            else if (lvl == 2 || lvl == 3) soundName = "footstep_concrete";
+            else return;  // на всякий случай — для неизвестных уровней тишина
+
+            // Шаги только когда котик на земле и действительно двигается
+            // (зажата стрелка влево/вправо). Стоит на месте — тишина.
+            bool moving = (keyLeft || keyRight) && onGround && !paused;
+            if (!moving)
+            {
+                // Сбрасываем таймер, чтобы первый шаг после остановки/прыжка
+                // прозвучал сразу.
+                footstepTimer = 0;
+                return;
+            }
+
+            // Если котик только начал идти — играем шаг сразу.
+            if (footstepTimer <= 0)
+            {
+                SoundManager.Play(soundName);
+                footstepTimer = FootstepInterval;
+            }
+            else
+            {
+                footstepTimer--;
             }
         }
 
@@ -336,6 +393,8 @@ namespace CatFishGame
 
         private IEnumerable<Rectangle> AllSolidRects()
         {
+            // Пол участвует в коллизиях наравне с платформами
+            foreach (var f in CurrentLevel.Floor) yield return f;
             foreach (var p in CurrentLevel.Platforms) yield return p.Bounds;
             foreach (var mp in CurrentLevel.MovingPlatforms) yield return mp.Bounds;
         }
@@ -422,6 +481,13 @@ namespace CatFishGame
         {
             if (phase != Phase.Playing) return;
             phase = Phase.GameOver;
+            // Звук проигрыша — играет при любой смерти (лава, шипы, собака,
+            // падение, истечение времени).
+            SoundManager.Play("game_over");
+            // Останавливаем фоновую музыку — на экране результатов после
+            // проигрыша должна быть тишина (звучит только джингл проигрыша).
+            // Музыка возобновится, когда игрок начнёт новую игру или вернётся в меню.
+            SoundManager.StopMusic();
             OpenResults(false, reason);
         }
 
@@ -436,6 +502,9 @@ namespace CatFishGame
                 {
                     f.Collected = true;
                     totalFishAll++;
+                    // Звук подбора рыбки (заранее уменьшен по громкости до 50%
+                    // в самом WAV-файле, т.к. SoundPlayer не умеет менять громкость).
+                    SoundManager.Play("fish_collect");
                 }
             }
         }
@@ -446,6 +515,14 @@ namespace CatFishGame
         {
             var lvl = CurrentLevel;
             if (lvl.CollectedFishCount() < lvl.TotalFish) return;
+
+            // Все рыбки собраны — дверь открывается. Играем звук ОДИН раз
+            // за уровень (флаг doorOpenSoundPlayed сбрасывается в LoadLevel).
+            if (!doorOpenSoundPlayed)
+            {
+                SoundManager.Play("door_open");
+                doorOpenSoundPlayed = true;
+            }
 
             var pr = PlayerRect;
             if (pr.IntersectsWith(lvl.ExitDoor))
@@ -481,6 +558,11 @@ namespace CatFishGame
                     LoadLevel(0);
                     Show();
                     frameTimer.Start();
+                    // Возобновляем фоновую музыку — она была остановлена в LoseGame
+                    // (при проигрыше) или должна продолжать играть (при победе).
+                    // SoundManager.PlayMusic сам поймёт, нужно ли перезапускать:
+                    // если музыка уже играет — ничего не сделает.
+                    SoundManager.PlayMusic("music_background");
                 }
                 else if (!IsDisposed) ReturnToMenu();
             };
@@ -492,6 +574,10 @@ namespace CatFishGame
         {
             frameTimer.Stop();
             secondTimer.Stop();
+            // Возобновляем фоновую музыку для меню. Если музыка уже играет
+            // (например, после победы) — ничего не произойдёт. Если была
+            // остановлена при проигрыше — запустится заново.
+            SoundManager.PlayMusic("music_background");
             this.Close();
         }
 
@@ -587,6 +673,13 @@ namespace CatFishGame
                         g.FillEllipse(bubble, x, lava.Top + 12 + (int)(Math.Sin((tick + x) * 0.08) * 5), 14, 6);
             }
 
+            // Пол уровня — отдельная текстура floor_<level>.png, рисуется до
+            // платформ, чтобы приподнятые площадки могли стоять поверх него.
+            foreach (var fr in CurrentLevel.Floor)
+            {
+                DrawFloor(g, fr, CurrentLevel.LevelNumber);
+            }
+
             // Платформы
             foreach (var p in CurrentLevel.Platforms)
             {
@@ -646,6 +739,46 @@ namespace CatFishGame
 
             // Сбрасываем transform
             g.ResetTransform();
+        }
+
+        /// <summary>
+        /// Рисует пол уровня цельной текстурой floor_<level>.png.
+        /// Текстура имеет тот же размер, что и прямоугольник пола, поэтому
+        /// рисуется как есть — без тайлинга и швов.
+        /// Если PNG не найден — откатываемся на процедурную отрисовку.
+        /// </summary>
+        private void DrawFloor(Graphics g, Rectangle r, int levelNum)
+        {
+            string floorName = "floor_" + levelNum;
+            var floorBmp = AssetManager.Get(floorName);
+            if (floorBmp != null)
+            {
+                g.DrawImage(floorBmp, r);
+                return;
+            }
+
+            // Fallback — процедурная отрисовка пола (если PNG не найден)
+            Color top, bottom;
+            if (levelNum == 1)
+            {
+                // Дворик: трава + земля
+                top = Color.FromArgb(106, 178, 78);
+                bottom = Color.FromArgb(96, 60, 30);
+            }
+            else if (levelNum == 2)
+            {
+                // Лавовый ручей: камень
+                top = Color.FromArgb(118, 112, 125);
+                bottom = Color.FromArgb(60, 58, 68);
+            }
+            else
+            {
+                // Лес: лесная земля
+                top = Color.FromArgb(96, 65, 38);
+                bottom = Color.FromArgb(50, 35, 22);
+            }
+            using (var b = new LinearGradientBrush(r, top, bottom, LinearGradientMode.Vertical))
+                g.FillRectangle(b, r);
         }
 
         private void DrawPlatform(Graphics g, Rectangle r, int levelNum, bool isMoving = false)

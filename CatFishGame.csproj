@@ -26,4 +26,27 @@
     <None Include="Assets\**\*.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!--
+    Звуковые файлы из папки Sounds. Логика та же, что с картинками:
+    WAV встраивается внутрь .exe как ресурс, но если рядом с .exe
+    создать папку Sounds и положить туда свой .wav с тем же именем,
+    он ПЕРЕКРОЕТ встроенный. См. SoundManager.cs.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="Sounds\**\*.wav" />
+    <None Include="Sounds\**\*.wav" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    NAudio — библиотека для воспроизведения звука. Используется в SoundManager,
+    чтобы фоновая музыка и короткие SFX (шаги, рыбка, дверь) могли играть
+    ОДНОВРЕМЕННО. Нативный System.Media.SoundPlayer таким микшированием не
+    обладает — он прерывает зацикленную музыку при вызове Play() для SFX.
+    При первой сборке Visual Studio / dotnet автоматически скачает пакет
+    с nuget.org (нужен интернет).
+  -->
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+
 </Project>
