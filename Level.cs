@@ -139,6 +139,11 @@ namespace CatFishGame
         public List<Fish> Fishes = new List<Fish>();
         public List<Spike> Spikes = new List<Spike>();
         public List<Enemy> Enemies = new List<Enemy>();
+        // Пол уровня — отдельные прямоугольники, которые рисуются
+        // собственной текстурой (floor_<level>.png) и участвуют в коллизиях
+        // наравне с обычными платформами. Хранится отдельно, чтобы текстура
+        // пола не совпадала с текстурой приподнятых платформ.
+        public List<Rectangle> Floor = new List<Rectangle>();
         public Rectangle ExitDoor;
         public Rectangle Lava;
         public Point StartPosition;
@@ -191,8 +196,8 @@ namespace CatFishGame
             lvl.TimeLimit = 40;
             lvl.StartPosition = new Point(60, 500);
 
-            // Земля
-            lvl.Platforms.Add(new Platform(0, GroundY, WorldWidth, 40));
+            // Земля (пол) — отдельная текстура floor_1.png
+            lvl.Floor.Add(new Rectangle(0, GroundY, WorldWidth, 40));
 
             // Несколько приподнятых платформ
             lvl.Platforms.Add(new Platform(180, 470, 85, 20));
@@ -227,9 +232,11 @@ namespace CatFishGame
                 Lava = new Rectangle(0, 550, WorldWidth, 50),
                 ExitDoor = new Rectangle(850, 440, 40, 80)
             };
-            lvl.Platforms.Add(new Platform(0, 520, 140, 80));
+            // Берега лавы — это пол уровня 2 (каменная текстура floor_2.png).
+            // Хранятся в Floor, чтобы рисоваться отдельной текстурой.
+            lvl.Floor.Add(new Rectangle(0, 520, 140, 80));
+            lvl.Floor.Add(new Rectangle(760, 520, 140, 80));
             lvl.Platforms.Add(new Platform(390, 430, 90, 20));
-            lvl.Platforms.Add(new Platform(760, 520, 140, 80));
             // Узкие движущиеся площадки требуют выбирать момент прыжка.
             lvl.MovingPlatforms.Add(new MovingPlatform(200, 470, 90, 20, 40, true, 2));
             lvl.MovingPlatforms.Add(new MovingPlatform(580, 430, 90, 20, 70, false, 2));
@@ -249,7 +256,8 @@ namespace CatFishGame
                 TimeLimit = 55, StartPosition = new Point(60, 520),
                 ExitDoor = new Rectangle(850, 320, 40, 80)
             };
-            lvl.Platforms.Add(new Platform(0, GroundY, WorldWidth, 40));
+            // Земля (пол) — отдельная текстура floor_3.png
+            lvl.Floor.Add(new Rectangle(0, GroundY, WorldWidth, 40));
             // Промежутки 110 px и подъёмы 70 px: прыгать нужно ближе к краю.
             lvl.Platforms.Add(new Platform(150, 470, 90, 20));
             lvl.Platforms.Add(new Platform(350, 400, 90, 20));
