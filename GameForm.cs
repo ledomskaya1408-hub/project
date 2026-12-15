@@ -59,7 +59,7 @@ namespace CatFishGame
         private const int FootstepInterval = 18;
         private int footstepTimer = 0;
 
-        sound_changes
+        //sound_changes
         // Звук лая собаки. Играет только на уровне 3 (Лес), где есть враги-собаки.
         // Интервал — кадры между лаями (~2.5 сек при 60 fps), чтобы звук был
         // атмосферным фоном, а не сплошным гавканьем.
@@ -67,7 +67,7 @@ namespace CatFishGame
         private int dogBarkTimer = 0;
 
 
-        main
+        //main
         // Звук открывания двери. Играет ОДИН раз — в тот момент, когда собрана
         // последняя рыбка и дверь впервые становится «готовой». Без этого флага
         // звук повторялся бы каждый кадр, пока дверь открыта.
@@ -120,10 +120,10 @@ namespace CatFishGame
             phase = Phase.Playing;
             phaseTimer = 0;
             footstepTimer = 0;            // сбрасываем звук шагов
-            sound_changes
+            //sound_changes
             dogBarkTimer = 0;             // сбрасываем таймер лая собаки
 
-            main
+            //main
             doorOpenSoundPlayed = false;  // дверь ещё не открыта — звук сможет сыграть
             if (secondTimer != null) { secondTimer.Stop(); secondTimer.Start(); }
             ShowFlash("Уровень " + lvl.LevelNumber + ": " + lvl.Name, 90);
@@ -219,10 +219,10 @@ namespace CatFishGame
                 UpdatePhysics();
                 if (phase != Phase.Playing) return;
                 UpdateFootsteps();
-                sound_changes
+                //sound_changes
                 UpdateDogBark();
 
-                main
+                //main
                 UpdateLevelEntities();
                 CheckHazards();
                 if (phase != Phase.Playing) return;
@@ -315,7 +315,7 @@ namespace CatFishGame
             }
         }
 
-        sound_changes
+        //sound_changes
         // ---------- Лай собаки ----------
 
         /// <summary>
@@ -345,7 +345,7 @@ namespace CatFishGame
         }
 
 
-         main
+         //main
         // ---------- Физика и движение ----------
 
         private void UpdatePhysics()
